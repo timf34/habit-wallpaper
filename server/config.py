@@ -13,7 +13,7 @@ class ServerConfig:
     auth_token: str
     server_url: str
     resend_api_key: str
-    email_from: str = "habits@timfarrelly.com"
+    email_from: str = "habits@habits.timfarrelly.com"
 
     # Legacy SMTP fields (ignored, kept for config compatibility)
     smtp_host: str = ""
