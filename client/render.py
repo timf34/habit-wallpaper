@@ -9,7 +9,8 @@ BASE_WIDTH = 1920
 ROWS_PER_HABIT = 7  # days of week
 COLS = 53  # weeks in a year
 
-# Base values at 1x scale
+# Base values at 1x scale (multiplied by PANEL_SCALE for final size)
+PANEL_SCALE = 1.3  # overall panel size multiplier
 _BASE_CELL_SIZE = 5
 _BASE_CELL_GAP = 1
 _BASE_PADDING = 24
@@ -20,6 +21,7 @@ _BASE_MONTH_LABEL_HEIGHT = 16
 _BASE_PANEL_BORDER_RADIUS = 20
 _BASE_TITLE_HEIGHT = 30
 _BASE_BLUR_RADIUS = 20
+_BASE_TASKBAR_HEIGHT = 48  # Windows taskbar height at 1x
 
 # Colors (RGBA tuples)
 COLOR_EMPTY = (255, 255, 255, 15)
@@ -189,7 +191,7 @@ def render_wallpaper(
     w, h = bg.size
 
     # Scale all dimensions based on image width relative to 1920px baseline
-    scale = w / BASE_WIDTH
+    scale = (w / BASE_WIDTH) * PANEL_SCALE
     cell_size = round(_BASE_CELL_SIZE * scale)
     cell_gap = max(1, round(_BASE_CELL_GAP * scale))
     cell_step = cell_size + cell_gap
@@ -222,8 +224,10 @@ def render_wallpaper(
     panel_h = content_height + padding * 2
 
     # Panel position (only bottom-right supported currently)
+    # Account for taskbar height so panel sits above it
+    taskbar_height = round(_BASE_TASKBAR_HEIGHT * (w / BASE_WIDTH))
     panel_x = w - panel_w - scaled_margin
-    panel_y = h - panel_h - scaled_margin
+    panel_y = h - panel_h - scaled_margin - taskbar_height
 
     # Extract and blur the region behind the panel for glassmorphism
     panel_region = bg.crop((panel_x, panel_y, panel_x + panel_w, panel_y + panel_h))
