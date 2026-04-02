@@ -1,5 +1,9 @@
 # Habit Wallpaper
 
+<p align="center">
+  <img src="assets/image.png" width="600" />
+</p>
+
 Track daily habits with a GitHub-style heatmap rendered directly on your desktop wallpaper.
 
 A daily email sends you a link. Click it, check the habits you completed, and your wallpaper updates automatically with a glassmorphism overlay showing your progress.
