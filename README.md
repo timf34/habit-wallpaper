@@ -176,6 +176,3 @@ Edit `config.json` -- all fields:
 
 Add the habit name to the `habits` list in your server's `config.json` and restart the service. The email form and wallpaper will automatically include it.
 
-## License
-
-MIT
