@@ -1,8 +1,7 @@
 import logging
-import smtplib
 from datetime import date
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+
+import httpx
 
 from server.config import ServerConfig
 
@@ -10,20 +9,14 @@ logger = logging.getLogger(__name__)
 
 
 def send_daily_email(config: ServerConfig) -> None:
-    """Send the daily habit logging email.
+    """Send the daily habit logging email via Resend.
 
     Args:
-        config: Server configuration with SMTP and habit settings.
+        config: Server configuration with Resend API key and email settings.
     """
     today = date.today().isoformat()
     log_url = f"{config.server_url}/log/{today}?token={config.auth_token}"
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = "How was today?"
-    msg["From"] = config.smtp_user
-    msg["To"] = config.email_to
-
-    text_body = f"Log your habits for {today}:\n\n{log_url}"
     html_body = f"""\
 <html>
 <body style="font-family: -apple-system, sans-serif; background: #0d1117; padding: 40px;">
@@ -40,13 +33,18 @@ def send_daily_email(config: ServerConfig) -> None:
 </body>
 </html>"""
 
-    msg.attach(MIMEText(text_body, "plain"))
-    msg.attach(MIMEText(html_body, "html"))
-
     try:
-        with smtplib.SMTP(config.smtp_host, config.smtp_port) as server:
-            server.starttls()
-            server.login(config.smtp_user, config.smtp_password)
-            server.send_message(msg)
-    except (smtplib.SMTPException, OSError) as e:
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {config.resend_api_key}"},
+            json={
+                "from": config.email_from,
+                "to": [config.email_to],
+                "subject": "How was today?",
+                "html": html_body,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+    except (httpx.HTTPError, OSError) as e:
         logger.error("Failed to send daily email: %s", e)

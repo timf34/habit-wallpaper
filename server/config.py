@@ -12,10 +12,14 @@ class ServerConfig:
     email_send_hour: int
     auth_token: str
     server_url: str
-    smtp_host: str
-    smtp_port: int
-    smtp_user: str
-    smtp_password: str
+    resend_api_key: str
+    email_from: str = "habits@timfarrelly.com"
+
+    # Legacy SMTP fields (ignored, kept for config compatibility)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
 
     # Client-only fields (present in shared config, ignored by server)
     background_image: str = ""
