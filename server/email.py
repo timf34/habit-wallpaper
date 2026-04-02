@@ -1,9 +1,12 @@
+import logging
 import smtplib
 from datetime import date
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from server.config import ServerConfig
+
+logger = logging.getLogger(__name__)
 
 
 def send_daily_email(config: ServerConfig) -> None:
@@ -40,7 +43,10 @@ def send_daily_email(config: ServerConfig) -> None:
     msg.attach(MIMEText(text_body, "plain"))
     msg.attach(MIMEText(html_body, "html"))
 
-    with smtplib.SMTP(config.smtp_host, config.smtp_port) as server:
-        server.starttls()
-        server.login(config.smtp_user, config.smtp_password)
-        server.send_message(msg)
+    try:
+        with smtplib.SMTP(config.smtp_host, config.smtp_port) as server:
+            server.starttls()
+            server.login(config.smtp_user, config.smtp_password)
+            server.send_message(msg)
+    except (smtplib.SMTPException, OSError) as e:
+        logger.error("Failed to send daily email: %s", e)

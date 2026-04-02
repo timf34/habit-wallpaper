@@ -14,6 +14,21 @@ from server.db import get_entries_for_date, get_entries_for_year, init_db, upser
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 
+def _validate_date(date_str: str) -> None:
+    """Validate that a date string is in YYYY-MM-DD format.
+
+    Args:
+        date_str: The date string to validate.
+
+    Raises:
+        HTTPException: If the date format is invalid.
+    """
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+
+
 def _check_token(token: str, expected: str) -> None:
     """Verify the auth token using constant-time comparison.
 
@@ -28,16 +43,23 @@ def _check_token(token: str, expected: str) -> None:
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
-def create_app(config: ServerConfig, db_path: Path) -> FastAPI:
+def create_app(
+    config: ServerConfig | None = None,
+    db_path: Path | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application.
 
     Args:
-        config: Server configuration.
-        db_path: Path to the SQLite database file.
+        config: Server configuration. If None, loads from config.json in cwd.
+        db_path: Path to SQLite database. Defaults to habits.db in cwd.
 
     Returns:
         Configured FastAPI application.
     """
+    if config is None:
+        config = load_config(Path("config.json"))
+    if db_path is None:
+        db_path = Path("habits.db")
     from apscheduler.schedulers.background import BackgroundScheduler
     from apscheduler.triggers.cron import CronTrigger
 
@@ -66,6 +88,7 @@ def create_app(config: ServerConfig, db_path: Path) -> FastAPI:
     async def get_log(request: Request, date: str, token: str = Query()) -> HTMLResponse:
         """Serve the habit logging form for a given date."""
         _check_token(token, config.auth_token)
+        _validate_date(date)
         existing = get_entries_for_date(conn, date)
         return templates.TemplateResponse(
             request,
@@ -82,6 +105,7 @@ def create_app(config: ServerConfig, db_path: Path) -> FastAPI:
     async def post_log(request: Request, date: str, token: str = Query()) -> RedirectResponse:
         """Process the habit logging form submission."""
         _check_token(token, config.auth_token)
+        _validate_date(date)
         form_data = await request.form()
         for habit in config.habits:
             done = habit in form_data
@@ -117,6 +141,9 @@ def main() -> None:
     """Run the server using uvicorn."""
     import uvicorn
 
-    config = load_config(Path("config.json"))
-    app = create_app(config, db_path=Path("habits.db"))
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(
+        "server.app:create_app",
+        factory=True,
+        host="0.0.0.0",
+        port=8000,
+    )

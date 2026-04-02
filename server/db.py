@@ -26,6 +26,7 @@ def init_db(path: Path) -> sqlite3.Connection:
         An open database connection with the entries table created.
     """
     conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute(_CREATE_TABLE)
     conn.commit()
     return conn

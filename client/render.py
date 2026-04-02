@@ -204,13 +204,9 @@ def render_wallpaper(
     )
     panel_h = content_height + PADDING * 2
 
-    # Panel position
-    if panel_position == "bottom-right":
-        panel_x = w - panel_w - panel_margin
-        panel_y = h - panel_h - panel_margin
-    else:
-        panel_x = w - panel_w - panel_margin
-        panel_y = h - panel_h - panel_margin
+    # Panel position (only bottom-right supported currently)
+    panel_x = w - panel_w - panel_margin
+    panel_y = h - panel_h - panel_margin
 
     # Extract and blur the region behind the panel for glassmorphism
     panel_region = bg.crop((panel_x, panel_y, panel_x + panel_w, panel_y + panel_h))
