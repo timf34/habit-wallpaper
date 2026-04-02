@@ -1,0 +1,14 @@
+[Unit]
+Description=Habit Wallpaper Server
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/habit-wallpaper
+ExecStart=/opt/habit-wallpaper/.venv/bin/uvicorn server.app:create_app --factory --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
