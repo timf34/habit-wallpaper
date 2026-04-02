@@ -3,7 +3,10 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.db
+*.db-shm
+*.db-wal
 config.json
+test_wallpaper.png
 .superpowers/
 .ruff_cache/
 *.egg-info/
