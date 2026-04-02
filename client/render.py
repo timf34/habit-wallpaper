@@ -4,22 +4,22 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-# Grid constants
-CELL_SIZE = 5
-CELL_GAP = 1
-CELL_STEP = CELL_SIZE + CELL_GAP
+# Base dimensions (designed for 1920px width). Scaled at render time.
+BASE_WIDTH = 1920
 ROWS_PER_HABIT = 7  # days of week
 COLS = 53  # weeks in a year
-GRID_WIDTH = COLS * CELL_STEP - CELL_GAP
-GRID_HEIGHT = ROWS_PER_HABIT * CELL_STEP - CELL_GAP
 
-# Panel constants
-PADDING = 24
-LABEL_WIDTH = 90
-STREAK_WIDTH = 70
-HABIT_SPACING = 16
-MONTH_LABEL_HEIGHT = 16
-PANEL_BORDER_RADIUS = 20
+# Base values at 1x scale
+_BASE_CELL_SIZE = 5
+_BASE_CELL_GAP = 1
+_BASE_PADDING = 24
+_BASE_LABEL_WIDTH = 90
+_BASE_STREAK_WIDTH = 70
+_BASE_HABIT_SPACING = 16
+_BASE_MONTH_LABEL_HEIGHT = 16
+_BASE_PANEL_BORDER_RADIUS = 20
+_BASE_TITLE_HEIGHT = 30
+_BASE_BLUR_RADIUS = 20
 
 # Colors (RGBA tuples)
 COLOR_EMPTY = (255, 255, 255, 15)
@@ -188,29 +188,46 @@ def render_wallpaper(
     bg = Image.open(background_path).convert("RGBA")
     w, h = bg.size
 
-    font_label = _get_font(12)
-    font_streak = _get_font(10)
-    font_title = _get_font(16)
-    font_month = _get_font(9)
+    # Scale all dimensions based on image width relative to 1920px baseline
+    scale = w / BASE_WIDTH
+    cell_size = round(_BASE_CELL_SIZE * scale)
+    cell_gap = max(1, round(_BASE_CELL_GAP * scale))
+    cell_step = cell_size + cell_gap
+    grid_width = COLS * cell_step - cell_gap
+    grid_height = ROWS_PER_HABIT * cell_step - cell_gap
+    padding = round(_BASE_PADDING * scale)
+    label_width = round(_BASE_LABEL_WIDTH * scale)
+    streak_width = round(_BASE_STREAK_WIDTH * scale)
+    habit_spacing = round(_BASE_HABIT_SPACING * scale)
+    month_label_height = round(_BASE_MONTH_LABEL_HEIGHT * scale)
+    border_radius = round(_BASE_PANEL_BORDER_RADIUS * scale)
+    title_height = round(_BASE_TITLE_HEIGHT * scale)
+    blur_radius = round(_BASE_BLUR_RADIUS * scale)
+    scaled_margin = round(panel_margin * scale)
+
+    font_label = _get_font(round(12 * scale))
+    font_streak = _get_font(round(10 * scale))
+    font_title = _get_font(round(16 * scale))
+    font_month = _get_font(round(9 * scale))
 
     # Calculate panel dimensions
-    content_width = LABEL_WIDTH + GRID_WIDTH + STREAK_WIDTH
-    panel_w = content_width + PADDING * 2
+    content_width = label_width + grid_width + streak_width
+    panel_w = content_width + padding * 2
     num_habits = len(habits)
     content_height = (
-        30  # title + year row
-        + num_habits * (GRID_HEIGHT + HABIT_SPACING)
-        + MONTH_LABEL_HEIGHT
+        title_height
+        + num_habits * (grid_height + habit_spacing)
+        + month_label_height
     )
-    panel_h = content_height + PADDING * 2
+    panel_h = content_height + padding * 2
 
     # Panel position (only bottom-right supported currently)
-    panel_x = w - panel_w - panel_margin
-    panel_y = h - panel_h - panel_margin
+    panel_x = w - panel_w - scaled_margin
+    panel_y = h - panel_h - scaled_margin
 
     # Extract and blur the region behind the panel for glassmorphism
     panel_region = bg.crop((panel_x, panel_y, panel_x + panel_w, panel_y + panel_h))
-    blurred = panel_region.filter(ImageFilter.GaussianBlur(radius=20))
+    blurred = panel_region.filter(ImageFilter.GaussianBlur(radius=blur_radius))
 
     # Create panel overlay with semi-transparent background
     overlay = Image.new("RGBA", (panel_w, panel_h), (0, 0, 0, 0))
@@ -219,10 +236,10 @@ def render_wallpaper(
     # Draw rounded rectangle background
     overlay_draw.rounded_rectangle(
         [0, 0, panel_w - 1, panel_h - 1],
-        radius=PANEL_BORDER_RADIUS,
+        radius=border_radius,
         fill=COLOR_PANEL_BG,
         outline=COLOR_PANEL_BORDER,
-        width=1,
+        width=max(1, round(scale)),
     )
 
     # Composite: blurred background + overlay
@@ -231,7 +248,7 @@ def render_wallpaper(
     mask_draw = ImageDraw.Draw(mask)
     mask_draw.rounded_rectangle(
         [0, 0, panel_w - 1, panel_h - 1],
-        radius=PANEL_BORDER_RADIUS,
+        radius=border_radius,
         fill=255,
     )
     panel_img.paste(blurred, mask=mask)
@@ -240,9 +257,9 @@ def render_wallpaper(
     draw = ImageDraw.Draw(panel_img)
 
     # Title
-    draw.text((PADDING, PADDING), "Daily Habits", fill=COLOR_TEXT, font=font_title)
+    draw.text((padding, padding), "Daily Habits", fill=COLOR_TEXT, font=font_title)
     draw.text(
-        (panel_w - PADDING - 30, PADDING + 3),
+        (panel_w - padding - round(30 * scale), padding + round(3 * scale)),
         str(year),
         fill=COLOR_TEXT_FAINT,
         font=font_month,
@@ -251,13 +268,13 @@ def render_wallpaper(
     streaks = compute_streaks(habits, entries, today=date.today())
 
     # Draw each habit row
-    y_offset = PADDING + 30
+    y_offset = padding + title_height
     for habit in habits:
         grid = _get_year_grid(habit, entries, year)
 
         # Habit label
         draw.text(
-            (PADDING, y_offset + GRID_HEIGHT // 2 - 6),
+            (padding, y_offset + grid_height // 2 - round(6 * scale)),
             habit,
             fill=COLOR_TEXT_DIM,
             font=font_label,
@@ -266,32 +283,35 @@ def render_wallpaper(
         # Streak count
         streak_text = f"{streaks[habit]}d streak"
         draw.text(
-            (PADDING + LABEL_WIDTH + GRID_WIDTH + 8, y_offset + GRID_HEIGHT // 2 - 5),
+            (
+                padding + label_width + grid_width + round(8 * scale),
+                y_offset + grid_height // 2 - round(5 * scale),
+            ),
             streak_text,
             fill=COLOR_TEXT_FAINT,
             font=font_streak,
         )
 
         # Heatmap grid
-        grid_x_start = PADDING + LABEL_WIDTH
+        grid_x_start = padding + label_width
         for row_idx, grid_row in enumerate(grid):
             for col_idx, val in enumerate(grid_row):
                 if val is None:
                     continue
-                x = grid_x_start + col_idx * CELL_STEP
-                y = y_offset + row_idx * CELL_STEP
+                x = grid_x_start + col_idx * cell_step
+                y = y_offset + row_idx * cell_step
                 color = COLOR_DONE if val else COLOR_EMPTY
                 draw.rectangle(
-                    [x, y, x + CELL_SIZE - 1, y + CELL_SIZE - 1], fill=color
+                    [x, y, x + cell_size - 1, y + cell_size - 1], fill=color
                 )
 
-        y_offset += GRID_HEIGHT + HABIT_SPACING
+        y_offset += grid_height + habit_spacing
 
     # Month labels
     month_labels = _month_label_positions(year)
-    grid_x_start = PADDING + LABEL_WIDTH
+    grid_x_start = padding + label_width
     for col, label in month_labels:
-        x = grid_x_start + col * CELL_STEP
+        x = grid_x_start + col * cell_step
         draw.text((x, y_offset), label, fill=COLOR_TEXT_FAINT, font=font_month)
 
     # Paste panel onto background
