@@ -10,7 +10,7 @@ ROWS_PER_HABIT = 7  # days of week
 COLS = 53  # weeks in a year
 
 # Base values at 1x scale (multiplied by PANEL_SCALE for final size)
-PANEL_SCALE = 1.3  # overall panel size multiplier
+PANEL_SCALE = 1.5  # overall panel size multiplier
 _BASE_CELL_SIZE = 5
 _BASE_CELL_GAP = 1
 _BASE_PADDING = 24
