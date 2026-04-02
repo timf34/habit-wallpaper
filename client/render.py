@@ -223,11 +223,9 @@ def render_wallpaper(
     )
     panel_h = content_height + padding * 2
 
-    # Panel position (only bottom-right supported currently)
-    # Account for taskbar height so panel sits above it
-    taskbar_height = round(_BASE_TASKBAR_HEIGHT * (w / BASE_WIDTH))
+    # Panel position
     panel_x = w - panel_w - scaled_margin
-    panel_y = h - panel_h - scaled_margin - taskbar_height
+    panel_y = scaled_margin
 
     # Extract and blur the region behind the panel for glassmorphism
     panel_region = bg.crop((panel_x, panel_y, panel_x + panel_w, panel_y + panel_h))
