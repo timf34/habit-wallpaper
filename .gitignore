@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+*.db
+config.json
+.superpowers/
+.ruff_cache/
+*.egg-info/
+dist/
+wallpaper_output.png

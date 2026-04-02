@@ -1,0 +1,14 @@
+{
+  "habits": ["exercise", "reading", "journaling"],
+  "email_to": "you@example.com",
+  "email_send_hour": 21,
+  "auth_token": "change-me-to-a-random-string",
+  "server_url": "https://habits.yourdomain.com",
+  "smtp_host": "smtp.gmail.com",
+  "smtp_port": 587,
+  "smtp_user": "you@gmail.com",
+  "smtp_password": "your-app-password",
+  "background_image": "/path/to/your/photo.jpg",
+  "panel_position": "bottom-right",
+  "panel_margin": 40
+}
