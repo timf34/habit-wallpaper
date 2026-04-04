@@ -10,59 +10,145 @@ A daily email sends you a link. Click it, check the habits you completed, and yo
 
 ![Habit Wallpaper](https://img.shields.io/badge/python-3.12+-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
-## How It Works
+## Getting Started
 
-1. Sign up at your server's `/signup` page (or self-host your own)
-2. Get a daily email with a link to log your habits
-3. View your progress on the web dashboard at `/dashboard`
-4. Optionally, set up the local client to render the heatmap on your desktop wallpaper
+### 1. Sign up (30 seconds)
 
-Works on **Windows**, **macOS**, and **Linux** (GNOME).
+Head to **[habits.timfarrelly.com/signup](https://habits.timfarrelly.com/signup)** and enter your email and the habits you want to track.
 
-## Quick Start (Using Someone's Server)
+You'll get a **token** on the welcome page — save it, it's your key to everything.
 
-If someone is already hosting this for you:
+> **Note:** This is a hobby project running on a personal server. Don't use sensitive information as habit names. The server operator can see all data. See [Self-Hosting](#self-hosting) if you'd prefer to run your own.
 
-1. Sign up at their `/signup` page
-2. Save your token from the welcome page
-3. You'll start getting daily emails — that's it!
+### 2. Log your habits
 
-For the optional desktop wallpaper, see [Client Setup](#client-your-laptop) below.
+You'll receive a daily email with a link. Click it, check off what you did, done. You can also log directly at any time via the link.
+
+### 3. View your dashboard
+
+Visit your dashboard at `habits.timfarrelly.com/dashboard?token=YOUR_TOKEN` to see GitHub-style heatmaps and current streaks for each habit.
+
+### 4. (Optional) Desktop wallpaper
+
+Want the heatmap rendered directly on your desktop? Set up the local client:
+
+```bash
+git clone https://github.com/timf34/habit-wallpaper.git
+cd habit-wallpaper
+uv sync --extra client
+```
+
+> **Prerequisite:** [uv](https://docs.astral.sh/uv/) package manager. Install with `curl -LsSf https://astral.sh/uv/install.sh | sh` (macOS/Linux) or `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"` (Windows).
+
+Create `~/.habit-wallpaper/config.json`:
+
+```json
+{
+  "server_url": "https://habits.timfarrelly.com",
+  "auth_token": "your-token-from-signup",
+  "background_image": "/path/to/your/photo.jpg",
+  "panel_position": "top-right",
+  "panel_margin": 40
+}
+```
+
+Test it:
+
+```bash
+uv run python -m client.main
+```
+
+Your wallpaper should update with the heatmap overlay. Now set up automatic updates:
+
+<details>
+<summary><strong>Windows</strong> (Task Scheduler)</summary>
+
+```cmd
+schtasks /create /tn "HabitWallpaper" /tr "cmd /c cd /d C:\path\to\habit-wallpaper && .venv\Scripts\python.exe -m client.main" /sc minute /mo 30 /f
+```
+</details>
+
+<details>
+<summary><strong>macOS</strong> (launchd)</summary>
+
+Create `~/Library/LaunchAgents/com.habit-wallpaper.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.habit-wallpaper</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>-c</string>
+        <string>cd /path/to/habit-wallpaper && .venv/bin/python -m client.main</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>1800</integer>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+```
+
+Then: `launchctl load ~/Library/LaunchAgents/com.habit-wallpaper.plist`
+</details>
+
+<details>
+<summary><strong>Linux</strong> (cron)</summary>
+
+```bash
+crontab -e
+# Add: */30 * * * * cd /path/to/habit-wallpaper && .venv/bin/python -m client.main
+```
+</details>
+
+## Client Config Reference
+
+| Field | Description |
+|---|---|
+| `server_url` | Server URL (default: `https://habits.timfarrelly.com`) |
+| `auth_token` | Your personal token from signup |
+| `background_image` | Path to your wallpaper background photo |
+| `panel_position` | `top-right`, `top-left`, `bottom-right`, or `bottom-left` |
+| `panel_margin` | Pixels from screen edge (default: `40`) |
 
 ## Self-Hosting
 
-### Prerequisites
+Want to run your own server? You'll need:
 
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/) package manager
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - A VPS (e.g., DigitalOcean droplet)
 - A domain name pointed at your VPS
 - A [Resend](https://resend.com) account with a verified domain
 
-### Server
+### Server Setup
 
-1. Clone this repo onto your VPS:
+1. Clone and install:
 
    ```bash
    git clone https://github.com/timf34/habit-wallpaper.git
    cd habit-wallpaper
-   ```
-
-2. Install dependencies:
-
-   ```bash
    uv sync --extra server
    ```
 
-3. Create your config:
+2. Create `config.json`:
 
    ```bash
    cp config.example.json config.json
    ```
 
-   Edit `config.json` with your settings (see [Configuration](#configuration) below).
+   | Field | Description |
+   |---|---|
+   | `server_url` | Your server's URL (e.g., `https://habits.yourdomain.com`) |
+   | `resend_api_key` | Your [Resend](https://resend.com) API key |
+   | `email_from` | Sender email on your verified domain |
+   | `email_send_hour` | Hour (0-23, UTC) to send daily emails |
 
-4. Set up nginx with HTTPS:
+3. Set up nginx + HTTPS:
 
    ```bash
    sudo cp deploy/nginx-habits /etc/nginx/sites-available/habits
@@ -72,127 +158,15 @@ For the optional desktop wallpaper, see [Client Setup](#client-your-laptop) belo
    sudo certbot --nginx -d habits.yourdomain.com
    ```
 
-5. Set up the systemd service:
+4. Set up the systemd service:
 
    ```bash
    sudo cp deploy/habit-wallpaper.service /etc/systemd/system/
-   # Edit the service file - set the correct paths for your installation
+   # Edit the service file - set the correct paths
    sudo systemctl enable --now habit-wallpaper
    ```
 
-6. Visit `https://habits.yourdomain.com/signup` to create your account.
-
-### Client (Your Laptop)
-
-1. Clone this repo:
-
-   ```bash
-   git clone https://github.com/timf34/habit-wallpaper.git
-   cd habit-wallpaper
-   ```
-
-2. Install client dependencies:
-
-   ```bash
-   uv sync --extra client
-   ```
-
-3. Create your config:
-
-   ```bash
-   mkdir -p ~/.habit-wallpaper
-   ```
-
-   Create `~/.habit-wallpaper/config.json`:
-   ```json
-   {
-     "server_url": "https://habits.yourdomain.com",
-     "auth_token": "your-token-from-signup",
-     "background_image": "/path/to/your/photo.jpg",
-     "panel_position": "top-right",
-     "panel_margin": 40
-   }
-   ```
-
-4. Test it:
-
-   ```bash
-   uv run python -m client.main
-   ```
-
-5. Set up automatic updates:
-
-   **Windows** (Task Scheduler):
-   ```cmd
-   schtasks /create /tn "HabitWallpaper" /tr "cmd /c cd /d C:\path\to\habit-wallpaper && .venv\Scripts\python.exe -m client.main" /sc minute /mo 30 /f
-   ```
-
-   **macOS** (launchd):
-
-   Create `~/Library/LaunchAgents/com.habit-wallpaper.plist`:
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-   <plist version="1.0">
-   <dict>
-       <key>Label</key>
-       <string>com.habit-wallpaper</string>
-       <key>ProgramArguments</key>
-       <array>
-           <string>/bin/bash</string>
-           <string>-c</string>
-           <string>cd /path/to/habit-wallpaper && .venv/bin/python -m client.main</string>
-       </array>
-       <key>StartInterval</key>
-       <integer>1800</integer>
-       <key>RunAtLoad</key>
-       <true/>
-   </dict>
-   </plist>
-   ```
-
-   Then load it:
-   ```bash
-   launchctl load ~/Library/LaunchAgents/com.habit-wallpaper.plist
-   ```
-
-   **Linux** (cron):
-   ```bash
-   crontab -e
-   # Add: */30 * * * * cd /path/to/habit-wallpaper && .venv/bin/python -m client.main
-   ```
-
-## Configuration
-
-### Server Config (`config.json`)
-
-| Field | Description |
-|---|---|
-| `server_url` | Your server's URL (e.g., `https://habits.yourdomain.com`) |
-| `resend_api_key` | Your [Resend](https://resend.com) API key |
-| `email_from` | Sender email on your verified domain (e.g., `habits@yourdomain.com`) |
-| `email_send_hour` | Hour (0-23, UTC) to send the daily email |
-
-### Client Config (`~/.habit-wallpaper/config.json`)
-
-| Field | Description |
-|---|---|
-| `server_url` | Your server's URL |
-| `auth_token` | Your personal token (from signup) |
-| `background_image` | Path to your wallpaper background photo |
-| `panel_position` | Panel placement: `top-right`, `top-left`, `bottom-right`, `bottom-left` |
-| `panel_margin` | Pixels from screen edge (default: `40`) |
-
-## Multi-User
-
-The server supports multiple users out of the box. Anyone can sign up at `/signup` with their email and a comma-separated list of habits. Each user gets:
-
-- A unique auth token
-- Daily emails with a personal log link
-- A web dashboard at `/dashboard` with heatmaps and streak counts
-- Optional desktop wallpaper via the local client
-
-Signup is rate-limited (3 per IP per hour). A privacy disclaimer is shown at signup.
+5. Visit `https://habits.yourdomain.com/signup` to create your account.
 
 ## License
 
