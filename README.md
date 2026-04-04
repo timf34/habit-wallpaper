@@ -26,7 +26,7 @@ You'll receive a daily email with a link. Click it, check off what you did, done
 
 ### 3. View your dashboard
 
-Visit your dashboard at `habits.timfarrelly.com/dashboard?token=YOUR_TOKEN` to see GitHub-style heatmaps and current streaks for each habit.
+Visit your dashboard at `habits.timfarrelly.com/dashboard?token=YOUR_TOKEN` to see GitHub-style heatmaps and current streaks for each habit. You can add, remove, or reorder habits from the **Settings** link on the dashboard.
 
 ### 4. (Optional) Desktop wallpaper
 
