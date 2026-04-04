@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Dashboard - Habit Wallpaper</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            padding: 24px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { font-size: 20px; }
+        header .email { color: #8b949e; font-size: 14px; }
+        header a {
+            padding: 8px 16px;
+            background: #238636;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        header a:hover { background: #2ea043; }
+        .habit-section {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .habit-header {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .habit-header h2 { font-size: 16px; }
+        .streak {
+            font-size: 13px;
+            color: #8b949e;
+        }
+        .streak strong { color: #4ade80; }
+        .heatmap {
+            display: grid;
+            grid-template-columns: repeat(53, 1fr);
+            grid-template-rows: repeat(7, 1fr);
+            gap: 2px;
+            grid-auto-flow: column;
+        }
+        .heatmap .cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            min-width: 0;
+        }
+        .cell-empty {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .cell-done {
+            background: #4ade80;
+            opacity: 0.85;
+        }
+        .cell-future {
+            background: transparent;
+        }
+        .months {
+            display: grid;
+            grid-template-columns: repeat(53, 1fr);
+            gap: 2px;
+            margin-top: 4px;
+        }
+        .months span {
+            font-size: 10px;
+            color: #484f58;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Habit Wallpaper</h1>
+            <span class="email">{{ email }}</span>
+        </div>
+        <a href="/log/{{ today }}?token={{ token }}">Log Today</a>
+    </header>
+
+    {% for habit_name, grid, streak in habits_data %}
+    <div class="habit-section">
+        <div class="habit-header">
+            <h2>{{ habit_name }}</h2>
+            <span class="streak">
+                {% if streak > 0 %}
+                <strong>{{ streak }}</strong> day streak
+                {% else %}
+                No current streak
+                {% endif %}
+            </span>
+        </div>
+        <div class="heatmap">
+            {% for cell in grid %}
+            <div class="cell {{ cell }}"></div>
+            {% endfor %}
+        </div>
+        <div class="months">
+            {% for label in month_labels %}
+            <span>{{ label }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</body>
+</html>

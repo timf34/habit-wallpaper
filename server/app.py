@@ -1,7 +1,7 @@
-import hmac
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -9,7 +9,17 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from server.config import ServerConfig, load_config
-from server.db import get_entries_for_date, get_entries_for_year, init_db, upsert_entry
+from server.dashboard import build_heatmap_grid, build_month_labels, compute_streak
+from server.db import (
+    create_user,
+    get_entries_for_date,
+    get_entries_for_year,
+    get_user_by_token,
+    init_db,
+    migrate_single_user,
+    upsert_entry,
+)
+from server.rate_limit import RateLimiter
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -29,18 +39,23 @@ def _validate_date(date_str: str) -> None:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
 
 
-def _check_token(token: str, expected: str) -> None:
-    """Verify the auth token using constant-time comparison.
+def _get_user_or_403(conn, token: str) -> dict:
+    """Look up a user by token or raise 403.
 
     Args:
-        token: The token provided in the request.
-        expected: The expected token from configuration.
+        conn: Database connection.
+        token: Auth token from query parameter.
+
+    Returns:
+        User dict.
 
     Raises:
-        HTTPException: If the token does not match.
+        HTTPException: If the token is invalid.
     """
-    if not hmac.compare_digest(token, expected):
+    user = get_user_by_token(conn, token)
+    if user is None:
         raise HTTPException(status_code=403, detail="Forbidden")
+    return user
 
 
 def create_app(
@@ -60,79 +75,171 @@ def create_app(
         config = load_config(Path("config.json"))
     if db_path is None:
         db_path = Path("habits.db")
+
     from apscheduler.schedulers.background import BackgroundScheduler
     from apscheduler.triggers.cron import CronTrigger
 
-    from server.email import send_daily_email
+    from server.email import send_all_daily_emails
+
+    conn = init_db(db_path)
+
+    # Run migration if old single-user data exists
+    if config.migrate_token:
+        migrate_single_user(
+            conn,
+            email=config.migrate_email,
+            token=config.migrate_token,
+            habits=config.migrate_habits,
+        )
 
     scheduler = BackgroundScheduler()
     scheduler.add_job(
-        send_daily_email,
+        send_all_daily_emails,
         trigger=CronTrigger(hour=config.email_send_hour, minute=0),
-        args=[config],
+        args=[config, conn],
         id="daily_email",
     )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Manage scheduler lifecycle."""
         scheduler.start()
         yield
         scheduler.shutdown()
 
     app = FastAPI(lifespan=lifespan)
     templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
-    conn = init_db(db_path)
+    signup_limiter = RateLimiter(max_requests=3, window_seconds=3600)
+
+    # --- Signup ---
+
+    @app.get("/signup", response_class=HTMLResponse)
+    async def get_signup(request: Request) -> HTMLResponse:
+        """Serve the signup form."""
+        return templates.TemplateResponse(request, "signup.html", {})
+
+    @app.post("/signup", response_model=None)
+    async def post_signup(request: Request) -> HTMLResponse | RedirectResponse:
+        """Process signup form submission."""
+        client_ip = request.client.host if request.client else "unknown"
+        if not signup_limiter.is_allowed(client_ip):
+            raise HTTPException(status_code=429, detail="Too many signups. Try again later.")
+
+        form = await request.form()
+        email = str(form.get("email", "")).strip()
+        habits_raw = str(form.get("habits", "")).strip()
+
+        if not email or not habits_raw:
+            return templates.TemplateResponse(
+                request,
+                "signup.html",
+                {"error": "Email and habits are required.",
+                 "email_value": email, "habits_value": habits_raw},
+            )
+
+        habits = [h.strip() for h in habits_raw.split(",") if h.strip()]
+        if not habits:
+            return templates.TemplateResponse(
+                request,
+                "signup.html",
+                {"error": "Enter at least one habit.",
+                 "email_value": email, "habits_value": habits_raw},
+            )
+
+        token = secrets.token_urlsafe(32)
+        try:
+            create_user(conn, email=email, token=token, habits=habits)
+        except ValueError:
+            return templates.TemplateResponse(
+                request,
+                "signup.html",
+                {"error": "That email is already registered.",
+                 "email_value": email, "habits_value": habits_raw},
+            )
+
+        return RedirectResponse(url=f"/welcome?token={token}", status_code=303)
+
+    # --- Welcome ---
+
+    @app.get("/welcome", response_class=HTMLResponse)
+    async def get_welcome(request: Request, token: str = Query()) -> HTMLResponse:
+        """Show the post-signup welcome page with token and instructions."""
+        user = _get_user_or_403(conn, token)
+        today = date.today().isoformat()
+        return templates.TemplateResponse(
+            request,
+            "welcome.html",
+            {"email": user["email"], "token": token,
+             "today": today, "server_url": config.server_url},
+        )
+
+    # --- Dashboard ---
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    async def get_dashboard(request: Request, token: str = Query()) -> HTMLResponse:
+        """Show the user's habit dashboard with heatmaps and streaks."""
+        user = _get_user_or_403(conn, token)
+        current_year = datetime.now().year
+        entries = get_entries_for_year(conn, user["id"], current_year)
+
+        habits_data = []
+        for habit in user["habits"]:
+            grid = build_heatmap_grid(habit, entries, current_year)
+            streak = compute_streak(habit, entries)
+            habits_data.append((habit, grid, streak))
+
+        month_labels = build_month_labels(current_year)
+        today = date.today().isoformat()
+
+        return templates.TemplateResponse(
+            request,
+            "dashboard.html",
+            {"email": user["email"], "token": token, "today": today,
+             "habits_data": habits_data, "month_labels": month_labels},
+        )
+
+    # --- Log (existing, updated for multi-user) ---
 
     @app.get("/log/{date}", response_class=HTMLResponse)
     async def get_log(request: Request, date: str, token: str = Query()) -> HTMLResponse:
         """Serve the habit logging form for a given date."""
-        _check_token(token, config.auth_token)
+        user = _get_user_or_403(conn, token)
         _validate_date(date)
-        existing = get_entries_for_date(conn, date)
+        existing = get_entries_for_date(conn, user["id"], date)
         return templates.TemplateResponse(
             request,
             "log.html",
-            {
-                "date": date,
-                "habits": config.habits,
-                "existing": existing,
-                "token": token,
-            },
+            {"date": date, "habits": user["habits"],
+             "existing": existing, "token": token},
         )
 
     @app.post("/log/{date}")
     async def post_log(request: Request, date: str, token: str = Query()) -> RedirectResponse:
         """Process the habit logging form submission."""
-        _check_token(token, config.auth_token)
+        user = _get_user_or_403(conn, token)
         _validate_date(date)
         form_data = await request.form()
-        for habit in config.habits:
+        for habit in user["habits"]:
             done = habit in form_data
-            upsert_entry(conn, date, habit, done=done)
-        return RedirectResponse(
-            url=f"/success?token={token}",
-            status_code=303,
-        )
+            upsert_entry(conn, user["id"], date, habit, done=done)
+        return RedirectResponse(url=f"/success?token={token}", status_code=303)
+
+    # --- Success ---
 
     @app.get("/success", response_class=HTMLResponse)
     async def success(request: Request, token: str = Query()) -> HTMLResponse:
         """Show the success page after logging habits."""
-        _check_token(token, config.auth_token)
+        _get_user_or_403(conn, token)
         return templates.TemplateResponse(request, "success.html")
+
+    # --- Data API ---
 
     @app.get("/data", response_class=JSONResponse)
     async def get_data(token: str = Query()) -> JSONResponse:
         """Return habit data for the current year as JSON."""
-        _check_token(token, config.auth_token)
+        user = _get_user_or_403(conn, token)
         current_year = datetime.now().year
-        entries = get_entries_for_year(conn, current_year)
-        return JSONResponse(
-            content={
-                "habits": config.habits,
-                "entries": entries,
-            }
-        )
+        entries = get_entries_for_year(conn, user["id"], current_year)
+        return JSONResponse(content={"habits": user["habits"], "entries": entries})
 
     return app
 
@@ -141,9 +248,4 @@ def main() -> None:
     """Run the server using uvicorn."""
     import uvicorn
 
-    uvicorn.run(
-        "server.app:create_app",
-        factory=True,
-        host="0.0.0.0",
-        port=8000,
-    )
+    uvicorn.run("server.app:create_app", factory=True, host="0.0.0.0", port=8000)

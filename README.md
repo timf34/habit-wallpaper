@@ -12,31 +12,30 @@ A daily email sends you a link. Click it, check the habits you completed, and yo
 
 ## How It Works
 
-1. A server sends you a daily email with a link
-2. You click the link and check off your completed habits
-3. A local client fetches your data and renders a heatmap onto your wallpaper
-4. Your desktop background updates with your progress
+1. Sign up at your server's `/signup` page (or self-host your own)
+2. Get a daily email with a link to log your habits
+3. View your progress on the web dashboard at `/dashboard`
+4. Optionally, set up the local client to render the heatmap on your desktop wallpaper
 
 Works on **Windows**, **macOS**, and **Linux** (GNOME).
 
-## Architecture
+## Quick Start (Using Someone's Server)
 
-```
- Your Laptop                          Your VPS
- ┌─────────────────┐                  ┌─────────────────────┐
- │  Client          │  ── GET /data ─> │  FastAPI Server      │
- │  (Pillow render) │ <── JSON ──────  │  (SQLite + Resend)   │
- │  Set wallpaper   │                  │  Sends daily email   │
- └─────────────────┘                  └─────────────────────┘
-```
+If someone is already hosting this for you:
 
-## Setup
+1. Sign up at their `/signup` page
+2. Save your token from the welcome page
+3. You'll start getting daily emails — that's it!
+
+For the optional desktop wallpaper, see [Client Setup](#client-your-laptop) below.
+
+## Self-Hosting
 
 ### Prerequisites
 
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/) package manager
-- A VPS (e.g., DigitalOcean droplet) for the server
+- A VPS (e.g., DigitalOcean droplet)
 - A domain name pointed at your VPS
 - A [Resend](https://resend.com) account with a verified domain
 
@@ -63,13 +62,7 @@ Works on **Windows**, **macOS**, and **Linux** (GNOME).
 
    Edit `config.json` with your settings (see [Configuration](#configuration) below).
 
-4. Generate a random auth token:
-
-   ```bash
-   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-   ```
-
-5. Set up nginx with HTTPS:
+4. Set up nginx with HTTPS:
 
    ```bash
    sudo cp deploy/nginx-habits /etc/nginx/sites-available/habits
@@ -79,13 +72,15 @@ Works on **Windows**, **macOS**, and **Linux** (GNOME).
    sudo certbot --nginx -d habits.yourdomain.com
    ```
 
-6. Set up the systemd service:
+5. Set up the systemd service:
 
    ```bash
    sudo cp deploy/habit-wallpaper.service /etc/systemd/system/
    # Edit the service file - set the correct paths for your installation
    sudo systemctl enable --now habit-wallpaper
    ```
+
+6. Visit `https://habits.yourdomain.com/signup` to create your account.
 
 ### Client (Your Laptop)
 
@@ -106,10 +101,18 @@ Works on **Windows**, **macOS**, and **Linux** (GNOME).
 
    ```bash
    mkdir -p ~/.habit-wallpaper
-   cp config.example.json ~/.habit-wallpaper/config.json
    ```
 
-   Edit `~/.habit-wallpaper/config.json` with your server URL, auth token, and background image path.
+   Create `~/.habit-wallpaper/config.json`:
+   ```json
+   {
+     "server_url": "https://habits.yourdomain.com",
+     "auth_token": "your-token-from-signup",
+     "background_image": "/path/to/your/photo.jpg",
+     "panel_position": "top-right",
+     "panel_margin": 40
+   }
+   ```
 
 4. Test it:
 
@@ -161,22 +164,36 @@ Works on **Windows**, **macOS**, and **Linux** (GNOME).
 
 ## Configuration
 
-Edit `config.json` -- all fields:
+### Server Config (`config.json`)
 
 | Field | Description |
 |---|---|
-| `habits` | List of habit names (any strings you want) |
-| `email_to` | Your email address (where daily emails are sent) |
-| `email_send_hour` | Hour (0-23, UTC) to send the daily email |
-| `auth_token` | Secret token for API auth (generate a random one) |
 | `server_url` | Your server's URL (e.g., `https://habits.yourdomain.com`) |
 | `resend_api_key` | Your [Resend](https://resend.com) API key |
 | `email_from` | Sender email on your verified domain (e.g., `habits@yourdomain.com`) |
+| `email_send_hour` | Hour (0-23, UTC) to send the daily email |
+
+### Client Config (`~/.habit-wallpaper/config.json`)
+
+| Field | Description |
+|---|---|
+| `server_url` | Your server's URL |
+| `auth_token` | Your personal token (from signup) |
 | `background_image` | Path to your wallpaper background photo |
 | `panel_position` | Panel placement: `top-right`, `top-left`, `bottom-right`, `bottom-left` |
 | `panel_margin` | Pixels from screen edge (default: `40`) |
 
-## Adding a Habit
+## Multi-User
 
-Add the habit name to the `habits` list in your server's `config.json` and restart the service. The email form and wallpaper will automatically include it.
+The server supports multiple users out of the box. Anyone can sign up at `/signup` with their email and a comma-separated list of habits. Each user gets:
 
+- A unique auth token
+- Daily emails with a personal log link
+- A web dashboard at `/dashboard` with heatmaps and streak counts
+- Optional desktop wallpaper via the local client
+
+Signup is rate-limited (3 per IP per hour). A privacy disclaimer is shown at signup.
+
+## License
+
+MIT

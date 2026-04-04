@@ -1,12 +1,6 @@
 {
-  "habits": ["exercise", "reading", "journaling"],
-  "email_to": "you@example.com",
-  "email_send_hour": 21,
-  "auth_token": "change-me-to-a-random-string",
   "server_url": "https://habits.yourdomain.com",
   "resend_api_key": "re_your_api_key_here",
   "email_from": "habits@yourdomain.com",
-  "background_image": "/path/to/your/photo.jpg",
-  "panel_position": "top-right",
-  "panel_margin": 40
+  "email_send_hour": 21
 }

@@ -1,21 +1,29 @@
 import logging
+import sqlite3
 from datetime import date
 
 import httpx
 
 from server.config import ServerConfig
+from server.db import get_all_users
 
 logger = logging.getLogger(__name__)
 
 
-def send_daily_email(config: ServerConfig) -> None:
-    """Send the daily habit logging email via Resend.
+def _send_email(
+    config: ServerConfig,
+    to_email: str,
+    token: str,
+) -> None:
+    """Send a daily habit logging email to one user via Resend.
 
     Args:
-        config: Server configuration with Resend API key and email settings.
+        config: Server configuration with Resend API key.
+        to_email: Recipient email address.
+        token: The user's auth token for the log link.
     """
     today = date.today().isoformat()
-    log_url = f"{config.server_url}/log/{today}?token={config.auth_token}"
+    log_url = f"{config.server_url}/log/{today}?token={token}"
 
     html_body = f"""\
 <html>
@@ -39,7 +47,7 @@ def send_daily_email(config: ServerConfig) -> None:
             headers={"Authorization": f"Bearer {config.resend_api_key}"},
             json={
                 "from": config.email_from,
-                "to": [config.email_to],
+                "to": [to_email],
                 "subject": "How was today?",
                 "html": html_body,
             },
@@ -47,4 +55,16 @@ def send_daily_email(config: ServerConfig) -> None:
         )
         response.raise_for_status()
     except (httpx.HTTPError, OSError) as e:
-        logger.error("Failed to send daily email: %s", e)
+        logger.error("Failed to send email to %s: %s", to_email, e)
+
+
+def send_all_daily_emails(config: ServerConfig, conn: sqlite3.Connection) -> None:
+    """Send daily emails to all registered users.
+
+    Args:
+        config: Server configuration.
+        conn: Database connection.
+    """
+    users = get_all_users(conn)
+    for user in users:
+        _send_email(config, to_email=user["email"], token=user["token"])

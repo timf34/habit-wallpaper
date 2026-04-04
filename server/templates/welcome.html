@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Welcome - Habit Wallpaper</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 520px;
+            width: 100%;
+        }
+        h1 { font-size: 22px; margin-bottom: 16px; }
+        h2 { font-size: 16px; margin-top: 24px; margin-bottom: 8px; color: #e6edf3; }
+        p { color: #8b949e; font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+        .token-box {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 13px;
+            word-break: break-all;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .token-box code { flex: 1; }
+        .copy-btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #e6edf3;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .copy-btn:hover { background: #30363d; }
+        .warn { color: #d29922; font-size: 12px; margin-bottom: 16px; }
+        .links a {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #238636;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-right: 8px;
+            margin-bottom: 8px;
+        }
+        .links a:hover { background: #2ea043; }
+        .links a.secondary {
+            background: #21262d;
+            border: 1px solid #30363d;
+        }
+        .links a.secondary:hover { background: #30363d; }
+        .setup { margin-top: 20px; }
+        .setup code {
+            background: #0d1117;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .setup pre {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>You're signed up!</h1>
+        <p>Your daily habit email will arrive at {{ email }}.</p>
+
+        <h2>Your Token</h2>
+        <div class="token-box">
+            <code id="token">{{ token }}</code>
+            <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('token').textContent);this.textContent='Copied!'">Copy</button>
+        </div>
+        <p class="warn">Save this — it's your only way to access your data.</p>
+
+        <div class="links">
+            <a href="/dashboard?token={{ token }}">View Dashboard</a>
+            <a href="/log/{{ today }}?token={{ token }}" class="secondary">Log Today</a>
+        </div>
+
+        <div class="setup">
+            <h2>Optional: Desktop Wallpaper</h2>
+            <p>Want the heatmap on your desktop? Set up the local client:</p>
+            <pre>git clone https://github.com/timf34/habit-wallpaper.git
+cd habit-wallpaper
+uv sync --extra client</pre>
+            <p>Create <code>~/.habit-wallpaper/config.json</code>:</p>
+            <pre>{
+  "server_url": "{{ server_url }}",
+  "auth_token": "{{ token }}",
+  "background_image": "/path/to/your/photo.jpg",
+  "panel_position": "top-right",
+  "panel_margin": 40
+}</pre>
+            <p>Then run <code>uv run python -m client.main</code> to test, and set up a scheduled task to run it every 30 minutes.</p>
+        </div>
+    </div>
+</body>
+</html>
