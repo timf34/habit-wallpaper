@@ -12,7 +12,7 @@ A daily email sends you a link. Click it, check off your habits, and your wallpa
 
 ## Getting Started
 
-### 1. Sign up (30 seconds)
+### 1. Sign up 
 
 Head to **[habits.timfarrelly.com/signup](https://habits.timfarrelly.com/signup)** and enter your email and the habits you want to track.
 
@@ -167,7 +167,3 @@ Want to run your own server? You'll need:
    ```
 
 5. Visit `https://habits.yourdomain.com/signup` to create your account.
-
-## License
-
-MIT
