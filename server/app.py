@@ -17,6 +17,7 @@ from server.db import (
     get_user_by_token,
     init_db,
     migrate_single_user,
+    update_user_habits,
     upsert_entry,
 )
 from server.rate_limit import RateLimiter
@@ -171,6 +172,36 @@ def create_app(
             {"email": user["email"], "token": token,
              "today": today, "server_url": config.server_url},
         )
+
+    # --- Settings ---
+
+    @app.get("/settings", response_class=HTMLResponse)
+    async def get_settings(request: Request, token: str = Query()) -> HTMLResponse:
+        """Show the settings page for editing habits."""
+        user = _get_user_or_403(conn, token)
+        habits_str = ", ".join(user["habits"])
+        return templates.TemplateResponse(
+            request,
+            "settings.html",
+            {"token": token, "habits_value": habits_str},
+        )
+
+    @app.post("/settings", response_model=None)
+    async def post_settings(request: Request, token: str = Query()) -> HTMLResponse | RedirectResponse:
+        """Update user habits."""
+        user = _get_user_or_403(conn, token)
+        form = await request.form()
+        habits_raw = str(form.get("habits", "")).strip()
+        habits = [h.strip() for h in habits_raw.split(",") if h.strip()]
+        if not habits:
+            return templates.TemplateResponse(
+                request,
+                "settings.html",
+                {"token": token, "habits_value": habits_raw,
+                 "error": "Enter at least one habit."},
+            )
+        update_user_habits(conn, user["id"], habits)
+        return RedirectResponse(url=f"/dashboard?token={token}", status_code=303)
 
     # --- Dashboard ---
 

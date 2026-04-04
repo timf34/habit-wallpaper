@@ -94,7 +94,10 @@
             <h1>Habit Wallpaper</h1>
             <span class="email">{{ email }}</span>
         </div>
-        <a href="/log/{{ today }}?token={{ token }}">Log Today</a>
+        <div style="display: flex; gap: 8px;">
+            <a href="/log/{{ today }}?token={{ token }}">Log Today</a>
+            <a href="/settings?token={{ token }}" style="background: #21262d; border: 1px solid #30363d;">Settings</a>
+        </div>
     </header>
 
     {% for habit_name, grid, streak in habits_data %}

@@ -142,6 +142,21 @@ def create_user(
     return row[0]
 
 
+def update_user_habits(conn: sqlite3.Connection, user_id: int, habits: list[str]) -> None:
+    """Update a user's habit list.
+
+    Args:
+        conn: Database connection.
+        user_id: The user's ID.
+        habits: New list of habit names.
+    """
+    conn.execute(
+        "UPDATE users SET habits = ? WHERE id = ?",
+        (json.dumps(habits), user_id),
+    )
+    conn.commit()
+
+
 def get_user_by_token(conn: sqlite3.Connection, token: str) -> dict | None:
     """Look up a user by their API token.
 
