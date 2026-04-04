@@ -210,6 +210,20 @@ def get_all_users(conn: sqlite3.Connection) -> list[dict]:
     ]
 
 
+def count_users(conn: sqlite3.Connection) -> int:
+    """Count the total number of registered users.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        The number of users.
+    """
+    cursor = conn.execute("SELECT COUNT(*) FROM users")
+    row = cursor.fetchone()
+    return row[0] if row else 0
+
+
 def upsert_entry(
     conn: sqlite3.Connection,
     user_id: int,

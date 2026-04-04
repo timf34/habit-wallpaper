@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from server.config import ServerConfig, load_config
 from server.dashboard import build_heatmap_grid, build_month_labels, compute_streak
 from server.db import (
+    count_users,
     create_user,
     get_entries_for_date,
     get_entries_for_year,
@@ -116,7 +117,12 @@ def create_app(
     @app.get("/signup", response_class=HTMLResponse)
     async def get_signup(request: Request) -> HTMLResponse:
         """Serve the signup form."""
-        return templates.TemplateResponse(request, "signup.html", {})
+        user_count = count_users(conn)
+        is_full = user_count >= 100
+        return templates.TemplateResponse(
+            request, "signup.html",
+            {"user_count": user_count, "is_full": is_full},
+        )
 
     @app.post("/signup", response_model=None)
     async def post_signup(request: Request) -> HTMLResponse | RedirectResponse:
@@ -124,6 +130,15 @@ def create_app(
         client_ip = request.client.host if request.client else "unknown"
         if not signup_limiter.is_allowed(client_ip):
             raise HTTPException(status_code=429, detail="Too many signups. Try again later.")
+
+        user_count = count_users(conn)
+        if user_count >= 100:
+            return templates.TemplateResponse(
+                request,
+                "signup.html",
+                {"error": "We've reached our free tier limit (100 users). Thanks for your interest!",
+                 "user_count": user_count, "is_full": True},
+            )
 
         form = await request.form()
         email = str(form.get("email", "")).strip()
@@ -134,7 +149,8 @@ def create_app(
                 request,
                 "signup.html",
                 {"error": "Email and habits are required.",
-                 "email_value": email, "habits_value": habits_raw},
+                 "email_value": email, "habits_value": habits_raw,
+                 "user_count": user_count, "is_full": False},
             )
 
         habits = [h.strip() for h in habits_raw.split(",") if h.strip()]
@@ -143,7 +159,8 @@ def create_app(
                 request,
                 "signup.html",
                 {"error": "Enter at least one habit.",
-                 "email_value": email, "habits_value": habits_raw},
+                 "email_value": email, "habits_value": habits_raw,
+                 "user_count": user_count, "is_full": False},
             )
 
         token = secrets.token_urlsafe(32)
@@ -154,7 +171,8 @@ def create_app(
                 request,
                 "signup.html",
                 {"error": "That email is already registered.",
-                 "email_value": email, "habits_value": habits_raw},
+                 "email_value": email, "habits_value": habits_raw,
+                 "user_count": user_count, "is_full": False},
             )
 
         return RedirectResponse(url=f"/welcome?token={token}", status_code=303)
