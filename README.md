@@ -6,9 +6,9 @@
 
 Track daily habits with a GitHub-style heatmap rendered directly on your desktop wallpaper.
 
-A daily email sends you a link. Click it, check the habits you completed, and your wallpaper updates automatically with a glassmorphism overlay showing your progress.
+Because you'll ignore every other habit tracker. This one lives on your desktop and emails you daily. You can't hide.
 
-![Habit Wallpaper](https://img.shields.io/badge/python-3.12+-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+A daily email sends you a link. Click it, check off your habits, and your wallpaper updates with a heatmap overlay showing your progress.
 
 ## Getting Started
 
