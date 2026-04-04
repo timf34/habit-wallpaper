@@ -16,7 +16,7 @@ A daily email sends you a link. Click it, check off your habits, and your wallpa
 
 Head to **[habits.timfarrelly.com/signup](https://habits.timfarrelly.com/signup)** and enter your email and the habits you want to track.
 
-You'll get a **token** on the welcome page — save it, it's your key to everything.
+You'll get a **token** on the welcome page (don't worry about saving it, your daily email contains it too).
 
 > **Note:** This is a hobby project running on a personal server. Don't use sensitive information as habit names. The server operator can see all data. See [Self-Hosting](#self-hosting) if you'd prefer to run your own.
 
